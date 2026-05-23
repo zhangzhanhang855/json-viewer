@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>动态 JSON 应用程序 - 调试沙盒</title>
+    <title>动态 JSON 应用程序 - 交互调试沙盒</title>
     <!-- 引入 Tailwind CSS 方便预览区内嵌组件正常渲染（你的 DJ 软件源码使用了 Tailwind 类名） -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <!-- 引入微软 Monaco Editor 核心，用于完美高亮和阅读几百行的嵌入式 script 源码 -->
@@ -77,26 +77,55 @@
         .meta-grid {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
-            gap: 10px;
-            padding: 15px;
+            gap: 8px;
+            padding: 10px 15px;
         }
         .meta-item {
             background: rgba(0,0,0,0.15);
-            padding: 8px 12px;
+            padding: 6px 10px;
             border-radius: 4px;
             border: 1px solid rgba(255,255,255,0.05);
-            font-size: 13px;
+            font-size: 12px;
         }
         .meta-label {
             color: #8892b0;
-            font-size: 11px;
-            margin-bottom: 3px;
+            font-size: 10px;
+            margin-bottom: 2px;
             text-transform: uppercase;
         }
         .meta-val {
             font-family: monospace;
             font-weight: bold;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
+        
+        /* 新增：JSON 纯文本粘贴输入区 */
+        .input-area {
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .json-textarea {
+            width: 100%;
+            height: 120px;
+            background: #0b0d16;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: #5af78e; /* 绿色终端感文本 */
+            font-family: "Courier New", Courier, monospace;
+            font-size: 12px;
+            padding: 8px;
+            box-sizing: border-box;
+            resize: none;
+            outline: none;
+        }
+        .json-textarea:focus {
+            border-color: var(--accent-color);
+        }
+
         #monaco-container {
             flex-grow: 1;
             min-height: 0;
@@ -111,7 +140,7 @@
             justify-content: center;
             padding: 10px;
         }
-        /* 模拟宿主的多窗口承载容器容器 */
+        /* 模拟宿主的多窗口承载容器 */
         #virtual-window {
             background: #161616;
             border-radius: 8px;
@@ -131,8 +160,18 @@
             font-weight: bold;
             font-size: 12px;
             cursor: pointer;
+            transition: all 0.2s;
         }
-        .btn:hover { opacity: 0.9; }
+        .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-action {
+            background: #2ed573;
+            color: #fff;
+            width: 100%;
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+        .btn-action:hover { background: #26af5f; }
         #json-file-input { display: none; }
     </style>
 </head>
@@ -141,33 +180,42 @@
     <header>
         <div>
             <h1 style="margin:0; font-size: 20px; color: var(--accent-color)">🌌 动态应用程序 JSON 沙盒解析器</h1>
-            <span style="font-size:12px; color:#8892b0">专门针对带嵌入式脚本微应用的本地查看与实时模拟系统</span>
+            <span style="font-size:12px; color:#8892b0">支持 JSON 文本直接输入、本地拖拽、源码解压解耦与实时多窗口渲染</span>
         </div>
         <div>
             <input type="file" id="json-file-input" accept=".json">
-            <button class="btn" onclick="document.getElementById('json-file-input').click()">加载本地应用 JSON</button>
+            <button class="btn" onclick="document.getElementById('json-file-input').click()">📁 加载本地应用文件</button>
         </div>
     </header>
 
     <div class="main-layout">
-        <!-- 左侧：元数据展现与源码查看 -->
+        <!-- 左侧：输入与配置解压区 -->
         <div class="left-area">
-            <!-- 基础配置面板 -->
+            
+            <!-- 顶置：动态输入与配置面板 -->
             <div class="panel">
-                <div class="panel-header">📦 应用程序配置元数据 (Manifest)</div>
-                <div class="meta-grid">
-                    <div class="meta-item"><div class="meta-label">App Name</div><div class="meta-val" id="meta-name">-</div></div>
-                    <div class="meta-item"><div class="meta-label">Icon</div><div class="meta-val" id="meta-icon">-</div></div>
-                    <div class="meta-item" grid-span><div class="meta-label">App Title</div><div class="meta-val" id="meta-title">-</div></div>
-                    <div class="meta-item"><div class="meta-label">Target Size</div><div class="meta-val" id="meta-size">-</div></div>
+                <div class="panel-header">📥 直接输入/粘贴应用 JSON 文本</div>
+                <div class="input-area">
+                    <textarea id="raw-json-textarea" class="json-textarea" placeholder='在此粘贴或输入完整的应用程序 JSON。例如：&#10;{&#10;  "appName": "test_app",&#10;  "width": 400,&#10;  "height": 200,&#10;  "script": "document.getElementById(\"win-content-\" + winObj.id).innerHTML = \"<h1>Hello World</h1>\";"&#10;}'></textarea>
+                    <button class="btn btn-action" onclick="parseRawInputJson()">⚡ 解析并运行此应用程序</button>
+                </div>
+                
+                <!-- 基础配置提取视图 -->
+                <div style="border-top: 1px solid var(--border-color); background: rgba(0,0,0,0.15);">
+                    <div class="meta-grid">
+                        <div class="meta-item"><div class="meta-label">App Name</div><div class="meta-val" id="meta-name">-</div></div>
+                        <div class="meta-item"><div class="meta-label">Icon</div><div class="meta-val" id="meta-icon">-</div></div>
+                        <div class="meta-item" style="grid-column: span 2;"><div class="meta-label">App Title</div><div class="meta-val" id="meta-title">-</div></div>
+                        <div class="meta-item" style="grid-column: span 2;"><div class="meta-label">Target Size (窗口画布)</div><div class="meta-val" id="meta-size">-</div></div>
+                    </div>
                 </div>
             </div>
             
-            <!-- 独立代码解压面板 -->
+            <!-- 底置：独立代码驱动脚本解压面板 -->
             <div class="panel" style="flex-grow: 1;">
                 <div class="panel-header">
-                    <span>📜 核心驱动脚本 (`script` 字段)</span>
-                    <span style="font-size: 11px; color:#8892b0;">只读模式</span>
+                    <span>📜 核心脚本自动提取高亮 (`script` 字段)</span>
+                    <span style="font-size: 11px; color:#8892b0;">解压排版模式</span>
                 </div>
                 <div id="monaco-container"></div>
             </div>
@@ -176,17 +224,18 @@
         <!-- 右侧：宿主沙盒模拟渲染运行区 -->
         <div class="right-area panel">
             <div class="panel-header">
-                <span>🖥️ 宿主系统虚拟窗口渲染沙盒 (Live Sandbox)</span>
-                <button class="btn" style="background:#ff4757; color:white; padding:3px 8px;" onclick="reBootApp()">重启应用</button>
+                <span>🖥️ 宿主环境虚拟视窗渲染沙盒 (Live Run Sandbox)</span>
+                <button class="btn" style="background:#ff4757; color:white; padding:3px 8px; font-size:11px;" onclick="reBootApp()">🔄 重启应用</button>
             </div>
             <div class="sandbox-body" id="sandbox-root">
-                <!-- 动态生成的虚拟视窗将挂载到这里 -->
-                <div style="color: #666; font-style: italic;" id="sandbox-placeholder">请加载或拖入带有有效 script 字段的微应用 JSON 配置文件</div>
+                <div style="color: #666; font-style: italic; text-align: center;" id="sandbox-placeholder">
+                    请在左侧文本框粘贴 JSON 字符串并点击“解析并运行”，<br>或者直接把 .json 文件拖拽到网页任意位置。
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- 配置 Monaco Editor 的异步加载脚本 -->
+    <!-- 异步加载配置 Monaco Editor -->
     <script>var require = { paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs' } };</script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs/loader.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs/editor/editor.main.nls.min.js"></script>
@@ -198,18 +247,34 @@
         let mockWinObj = null;
 
         // 初始化代码编辑器
-         Monaco.editor.create(document.getElementById('monaco-container'), {
-            value: "// 脚本内容将在此展开解析...",
+        Monaco.editor.create(document.getElementById('monaco-container'), {
+            value: "// 成功解析后，script 内封装的代码会在这里自动换行格式化显示...",
             language: 'javascript',
             theme: 'vs-dark',
             readOnly: true,
             automaticLayout: true,
-            minimap: { enabled: false }
+            minimap: { enabled: false },
+            wordWrap: "on"
         }).then(editor => {
             editorInstance = editor;
         });
 
-        // 绑定本地拖拽和加载事件
+        // 处理直接输入的纯文本 JSON
+        function parseRawInputJson() {
+            const rawText = document.getElementById('raw-json-textarea').value.trim();
+            if(!rawText) {
+                alert("请输入 JSON 内容后再执行解析！");
+                return;
+            }
+            try {
+                const parsed = JSON.parse(rawText);
+                executeAppPackage(parsed);
+            } catch(err) {
+                alert("JSON 语法解析失败，请检查括号、双引号等符号是否闭合！\n报错详情: " + err.message);
+            }
+        }
+
+        // 监听本地拖拽和选择加载事件
         document.getElementById('json-file-input').addEventListener('change', (e) => {
             const file = e.target.files[0];
             if(file) loadJsonFile(file);
@@ -228,21 +293,28 @@
             reader.onload = (e) => {
                 try {
                     const parsed = JSON.parse(e.target.result);
-                    if(!parsed.script || !parsed.appName) {
-                        alert("无效的应用JSON：必须包含 'appName' 与 'script' 核心字段！");
-                        return;
-                    }
-                    activeAppJson = parsed;
-                    renderAppMetadata(parsed);
-                    reBootApp();
+                    // 同步把内容回填进输入文本框，方便用户查看和二次编辑
+                    document.getElementById('raw-json-textarea').value = e.target.result;
+                    executeAppPackage(parsed);
                 } catch(err) {
-                    alert("JSON 解析失败，请检查语法结构：" + err.message);
+                    alert("文件读取成功，但 JSON 解析失败：" + err.message);
                 }
             };
             reader.readAsText(file);
         }
 
-        // 渲染基础元数据
+        // 执行加载进来的应用程序数据包
+        function executeAppPackage(parsedData) {
+            if(!parsedData.script || !parsedData.appName) {
+                alert("无效的应用定义：结构中必须包含 'appName' 与 'script' 核心字段！");
+                return;
+            }
+            activeAppJson = parsedData;
+            renderAppMetadata(parsedData);
+            reBootApp();
+        }
+
+        // 刷新渲染基础元数据
         function renderAppMetadata(json) {
             document.getElementById('meta-name').textContent = json.appName;
             document.getElementById('meta-icon').textContent = json.icon || '📱';
@@ -260,29 +332,28 @@
 
             const sandboxRoot = document.getElementById('sandbox-root');
             
-            // 1. 如果之前有实例在跑，先调用宿主清理销毁程序，防止内存泄漏和全局事件污染
+            // 1. 调用销毁钩子，防止全局定时器、事件绑定累积导致内存崩溃
             if(mockWinObj && typeof mockWinObj.onDestroy === 'function') {
-                try { mockWinObj.onDestroy(); } catch(e) { console.error("销毁旧窗口失败:", e); }
+                try { mockWinObj.onDestroy(); } catch(e) { console.error("调用宿主清除钩子出错:", e); }
             }
 
-            // 2. 清空运行沙盒
+            // 2. 复位沙盒视窗
             sandboxRoot.innerHTML = "";
 
-            // 3. 构建微应用所依赖的虚拟环境 winObj (给它一个随机ID以兼容你的 #win-content- 隔离设计)
+            // 3. 构造虚拟局部上下文隔离环境 winObj
             const winId = Math.random().toString(36).substring(2, 9);
             mockWinObj = {
                 id: winId,
-                onDestroy: null // 留给脚本内部去挂载覆盖
+                onDestroy: null
             };
 
-            // 4. 创建模拟宿主系统的虚拟视窗 DOM 节点
+            // 4. 生成虚拟物理视窗
             const virtWin = document.createElement('div');
             virtWin.id = `virtual-window`;
-            // 赋予其配置定义的物理宽高并做适当缩放保护
             virtWin.style.width = `${activeAppJson.width || 1000}px`;
             virtWin.style.height = `${activeAppJson.height || 600}px`;
             
-            // 创建应用挂载核心节点：等价于宿主系统中的 win-content-xxx
+            // 生成挂载目标 win-content-xxx
             const winContent = document.createElement('div');
             winContent.id = `win-content-${winId}`;
             winContent.style.width = "100%";
@@ -292,35 +363,19 @@
             virtWin.appendChild(winContent);
             sandboxRoot.appendChild(virtWin);
 
-            // 5. 危险但必要的动态运行时注入：执行沙盒内应用初始化脚本
+            // 5. 实例化执行
             try {
-                // 将 winObj 参数作为上下文局部变量映射，在全局执行隔离区隐式声明
                 const runner = new Function('winObj', activeAppJson.script);
                 runner(mockWinObj);
-            } catch (compileOrRunError) {
+            } catch (runtimeError) {
                 sandboxRoot.innerHTML = `
                     <div style="color:#ff4757; padding: 20px; font-family:monospace; background: #221111; border:1px solid #ff4757; border-radius:6px; width:90%">
-                        <h3>🚨 运行时脚本崩溃 (Runtime Error)</h3>
-                        <p>${compileOrRunError.stack || compileOrRunError.message}</p>
+                        <h3 style="margin-top:0">🚨 运行时脚本崩溃 (Runtime Error)</h3>
+                        <p>${runtimeError.stack || runtimeError.message}</p>
                     </div>
                 `;
             }
         }
-
-        // 注入初始化样例展示（直接展示你的 VOID DJ 软件做演示）
-        window.addEventListener('DOMContentLoaded', () => {
-            // 这里在加载完毕时，可以塞入你发给我的这一大段测试数据来初始化
-            const sample = {
-                "appName": "void_dj_player",
-                "appTitle": "VOID DJ MK-VI | Automation Station",
-                "icon": "💿",
-                "width": 1050,
-                "height": 520,
-                "script": `// 这里存放你发给我的 script 核心源码...`
-            };
-            // 绑定初始展示（将用户发送的实例打包挂在下面执行测试）
-            const userProvidedJson = JSON.parse(document.body.parentElement.dataset.rawJson || '{}');
-        });
     </script>
 </body>
 </html>
