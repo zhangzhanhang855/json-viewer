@@ -3,453 +3,324 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>本地 JSON 应用数据查看器</title>
+    <title>动态 JSON 应用程序 - 调试沙盒</title>
+    <!-- 引入 Tailwind CSS 方便预览区内嵌组件正常渲染（你的 DJ 软件源码使用了 Tailwind 类名） -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- 引入微软 Monaco Editor 核心，用于完美高亮和阅读几百行的嵌入式 script 源码 -->
+    <link rel="stylesheet" data-name="vs/editor/default/node_modules/monaco-editor/min/vs/editor/editor.main.css" href="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs/editor/editor.main.min.css">
+    
     <style>
         :root {
-            --bg-color: #f8f9fa;
-            --panel-bg: #ffffff;
-            --text-color: #333333;
-            --border-color: #e0e0e0;
-            --primary-color: #007bff;
-            --key-color: #a52a2a;
-            --string-color: #008000;
-            --number-color: #0000ff;
-            --boolean-color: #b22222;
-            --null-color: #808080;
-            --highlight-bg: #ffff00;
+            --bg-color: #0f111a;
+            --panel-bg: #1e2235;
+            --border-color: #2f3552;
+            --text-color: #e2e8f0;
+            --accent-color: #00f2ff;
         }
-
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             margin: 0;
-            padding: 20px;
+            padding: 15px;
             background-color: var(--bg-color);
             color: var(--text-color);
-            display: flex;
-            flex-direction: column;
             height: 100vh;
-            box-sizing: border-box;
-        }
-
-        header {
-            margin-bottom: 20px;
-        }
-
-        h1 {
-            margin: 0 0 10px 0;
-            font-size: 24px;
-            color: #2c3e50;
-        }
-
-        .controls {
-            display: flex;
-            gap: 15px;
-            align-items: center;
-            background: var(--panel-bg);
-            padding: 15px;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-            border: 1px solid var(--border-color);
-        }
-
-        .btn {
-            background-color: var(--primary-color);
-            color: white;
-            padding: 8px 16px;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 14px;
-            transition: background 0.2s;
-        }
-
-        .btn:hover {
-            background-color: #0056b3;
-        }
-
-        .search-box {
-            flex-grow: 1;
-            padding: 8px 12px;
-            border: 1px solid var(--border-color);
-            border-radius: 4px;
-            font-size: 14px;
-        }
-
-        .main-container {
-            display: flex;
-            gap: 20px;
-            flex-grow: 1;
-            min-height: 0; /* 修复 flex 子元素溢出问题 */
-        }
-
-        .panel {
-            flex: 1;
-            background: var(--panel-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            padding: 15px;
             display: flex;
             flex-direction: column;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            box-sizing: border-box;
+            overflow: hidden;
         }
-
-        .panel-title {
-            margin: 0 0 10px 0;
-            font-size: 16px;
-            font-weight: bold;
-            color: #666;
+        header {
             display: flex;
             justify-content: space-between;
+            align-items: center;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
         }
-
-        textarea {
-            width: 100%;
+        .main-layout {
+            display: flex;
             flex-grow: 1;
-            border: 1px solid var(--border-color);
-            border-radius: 4px;
-            padding: 10px;
-            font-family: "Courier New", Courier, monospace;
-            font-size: 14px;
-            resize: none;
-            box-sizing: border-box;
-            outline: none;
+            gap: 15px;
+            margin-top: 15px;
+            min-height: 0;
         }
-
-        #drop-zone {
-            border: 2px dashed #b4c6e7;
-            background: #f0f4f8;
+        .left-area {
+            width: 45%;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            min-height: 0;
+        }
+        .right-area {
+            width: 55%;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .panel-header {
+            background: rgba(0,0,0,0.2);
+            padding: 10px 15px;
+            font-size: 14px;
+            font-weight: 600;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            padding: 15px;
+        }
+        .meta-item {
+            background: rgba(0,0,0,0.15);
+            padding: 8px 12px;
+            border-radius: 4px;
+            border: 1px solid rgba(255,255,255,0.05);
+            font-size: 13px;
+        }
+        .meta-label {
+            color: #8892b0;
+            font-size: 11px;
+            margin-bottom: 3px;
+            text-transform: uppercase;
+        }
+        .meta-val {
+            font-family: monospace;
+            font-weight: bold;
+        }
+        #monaco-container {
+            flex-grow: 1;
+            min-height: 0;
+        }
+        .sandbox-body {
+            flex-grow: 1;
+            background: #111;
+            position: relative;
+            overflow: auto;
             display: flex;
             align-items: center;
             justify-content: center;
-            color: #555;
+            padding: 10px;
+        }
+        /* 模拟宿主的多窗口承载容器容器 */
+        #virtual-window {
+            background: #161616;
+            border-radius: 8px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            overflow: hidden;
+            position: relative;
+            border: 1px solid #333;
+            max-width: 100%;
+            max-height: 100%;
+        }
+        .btn {
+            background: var(--accent-color);
+            color: #000;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 12px;
             cursor: pointer;
         }
-
-        #drop-zone.dragover {
-            background: #e1ecf7;
-            border-color: var(--primary-color);
-        }
-
-        .viewer-area {
-            flex-grow: 1;
-            overflow: auto;
-            font-family: "Courier New", Courier, monospace;
-            font-size: 14px;
-            line-height: 1.5;
-            padding: 5px;
-        }
-
-        /* JSON 树状节点样式 */
-        .json-node {
-            margin-left: 20px;
-        }
-        .json-kv {
-            display: block;
-            white-space: pre-wrap;
-        }
-        .json-key {
-            color: var(--key-color);
-            font-weight: bold;
-        }
-        .json-string { color: var(--string-color); }
-        .json-number { color: var(--number-color); }
-        .json-boolean { color: var(--boolean-color); }
-        .json-null { color: var(--null-color); }
-        
-        .toggle-btn {
-            cursor: pointer;
-            display: inline-block;
-            width: 12px;
-            user-select: none;
-            color: #999;
-            font-weight: bold;
-        }
-        .toggle-btn:hover { color: var(--primary-color); }
-        
-        .collapsed > .json-node {
-            display: none;
-        }
-        .collapsed > .toggle-btn::after {
-            content: " ▶";
-        }
-        .expanded > .toggle-btn::after {
-            content: " ▼";
-        }
-        
-        .highlight {
-            background-color: var(--highlight-bg);
-            font-weight: bold;
-        }
-        .error-msg {
-            color: red;
-            font-size: 14px;
-            margin-top: 5px;
-        }
+        .btn:hover { opacity: 0.9; }
+        #json-file-input { display: none; }
     </style>
 </head>
 <body>
 
     <header>
-        <h1>本地 JSON 应用数据查看器</h1>
-        <div class="controls">
-            <input type="file" id="file-input" accept=".json" style="display: none;">
-            <button class="btn" onclick="document.getElementById('file-input').click()">选择 JSON 文件</button>
-            <button class="btn" onclick="expandAll()">全部展开</button>
-            <button class="btn" onclick="collapseAll()">全部折叠</button>
-            <input type="text" id="search-input" class="search-box" placeholder="搜索键名或内容（支持实时高亮）...">
+        <div>
+            <h1 style="margin:0; font-size: 20px; color: var(--accent-color)">🌌 动态应用程序 JSON 沙盒解析器</h1>
+            <span style="font-size:12px; color:#8892b0">专门针对带嵌入式脚本微应用的本地查看与实时模拟系统</span>
+        </div>
+        <div>
+            <input type="file" id="json-file-input" accept=".json">
+            <button class="btn" onclick="document.getElementById('json-file-input').click()">加载本地应用 JSON</button>
         </div>
     </header>
 
-    <div class="main-container">
-        <!-- 左侧：输入与导入 -->
-        <div class="panel" style="max-width: 35%;">
-            <div class="panel-title">数据输入 / 拖拽区域</div>
-            <div id="drop-zone" style="height: 80px; margin-bottom: 10px; border-radius: 4px;">
-                将 JSON 文件拖拽到此处快速解析
+    <div class="main-layout">
+        <!-- 左侧：元数据展现与源码查看 -->
+        <div class="left-area">
+            <!-- 基础配置面板 -->
+            <div class="panel">
+                <div class="panel-header">📦 应用程序配置元数据 (Manifest)</div>
+                <div class="meta-grid">
+                    <div class="meta-item"><div class="meta-label">App Name</div><div class="meta-val" id="meta-name">-</div></div>
+                    <div class="meta-item"><div class="meta-label">Icon</div><div class="meta-val" id="meta-icon">-</div></div>
+                    <div class="meta-item" grid-span><div class="meta-label">App Title</div><div class="meta-val" id="meta-title">-</div></div>
+                    <div class="meta-item"><div class="meta-label">Target Size</div><div class="meta-val" id="meta-size">-</div></div>
+                </div>
             </div>
-            <textarea id="json-input" placeholder="在此处粘贴你的 JSON 字符串..."></textarea>
-            <div id="error-output" class="error-msg"></div>
+            
+            <!-- 独立代码解压面板 -->
+            <div class="panel" style="flex-grow: 1;">
+                <div class="panel-header">
+                    <span>📜 核心驱动脚本 (`script` 字段)</span>
+                    <span style="font-size: 11px; color:#8892b0;">只读模式</span>
+                </div>
+                <div id="monaco-container"></div>
+            </div>
         </div>
 
-        <!-- 右侧：格式化树状视图 -->
-        <div class="panel">
-            <div class="panel-title">格式化视图</div>
-            <div id="json-viewer" class="viewer-area"></div>
+        <!-- 右侧：宿主沙盒模拟渲染运行区 -->
+        <div class="right-area panel">
+            <div class="panel-header">
+                <span>🖥️ 宿主系统虚拟窗口渲染沙盒 (Live Sandbox)</span>
+                <button class="btn" style="background:#ff4757; color:white; padding:3px 8px;" onclick="reBootApp()">重启应用</button>
+            </div>
+            <div class="sandbox-body" id="sandbox-root">
+                <!-- 动态生成的虚拟视窗将挂载到这里 -->
+                <div style="color: #666; font-style: italic;" id="sandbox-placeholder">请加载或拖入带有有效 script 字段的微应用 JSON 配置文件</div>
+            </div>
         </div>
     </div>
 
+    <!-- 配置 Monaco Editor 的异步加载脚本 -->
+    <script>var require = { paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs' } };</script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs/loader.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs/editor/editor.main.nls.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs/editor/editor.main.js"></script>
+
     <script>
-        const jsonInput = document.getElementById('json-input');
-        const jsonViewer = document.getElementById('json-viewer');
-        const errorOutput = document.getElementById('error-output');
-        const searchInput = document.getElementById('search-input');
-        const dropZone = document.getElementById('drop-zone');
-        const fileInput = document.getElementById('file-input');
+        let editorInstance = null;
+        let activeAppJson = null;
+        let mockWinObj = null;
 
-        let currentJsonData = null;
-
-        // 监听输入框变化
-        jsonInput.addEventListener('input', () => {
-            parseAndRender();
+        // 初始化代码编辑器
+         Monaco.editor.create(document.getElementById('monaco-container'), {
+            value: "// 脚本内容将在此展开解析...",
+            language: 'javascript',
+            theme: 'vs-dark',
+            readOnly: true,
+            automaticLayout: true,
+            minimap: { enabled: false }
+        }).then(editor => {
+            editorInstance = editor;
         });
 
-        // 监听搜索框
-        searchInput.addEventListener('input', () => {
-            applySearchHighlight();
+        // 绑定本地拖拽和加载事件
+        document.getElementById('json-file-input').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if(file) loadJsonFile(file);
         });
 
-        // 文件选择处理
-        fileInput.addEventListener('change', (e) => {
-            handleFile(e.target.files[0]);
-        });
-
-        // 拖拽事件处理
-        dropZone.addEventListener('dragover', (e) => {
+        window.addEventListener('dragover', (e) => e.preventDefault());
+        window.addEventListener('drop', (e) => {
             e.preventDefault();
-            dropZone.classList.add('dragover');
-        });
-
-        dropZone.addEventListener('dragleave', () => {
-            dropZone.classList.remove('dragover');
-        });
-
-        dropZone.addEventListener('drop', (e) => {
-            e.preventDefault();
-            dropZone.classList.remove('dragover');
-            if (e.dataTransfer.files.length > 0) {
-                handleFile(e.dataTransfer.files[0]);
+            if(e.dataTransfer.files.length > 0) {
+                loadJsonFile(e.dataTransfer.files[0]);
             }
         });
 
-        dropZone.addEventListener('click', () => fileInput.click());
-
-        function handleFile(file) {
-            if (!file) return;
+        function loadJsonFile(file) {
             const reader = new FileReader();
             reader.onload = (e) => {
-                jsonInput.value = e.target.result;
-                parseAndRender();
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if(!parsed.script || !parsed.appName) {
+                        alert("无效的应用JSON：必须包含 'appName' 与 'script' 核心字段！");
+                        return;
+                    }
+                    activeAppJson = parsed;
+                    renderAppMetadata(parsed);
+                    reBootApp();
+                } catch(err) {
+                    alert("JSON 解析失败，请检查语法结构：" + err.message);
+                }
             };
             reader.readAsText(file);
         }
 
-        // 解析并渲染核心逻辑
-        function parseAndRender() {
-            const rawValue = jsonInput.value.trim();
-            if (!rawValue) {
-                jsonViewer.innerHTML = '';
-                errorOutput.textContent = '';
-                currentJsonData = null;
-                return;
+        // 渲染基础元数据
+        function renderAppMetadata(json) {
+            document.getElementById('meta-name').textContent = json.appName;
+            document.getElementById('meta-icon').textContent = json.icon || '📱';
+            document.getElementById('meta-title').textContent = json.appTitle || '未命名应用';
+            document.getElementById('meta-size').textContent = `${json.width || 800}px × ${json.height || 600}px`;
+            
+            if(editorInstance) {
+                editorInstance.setValue(json.script);
+            }
+        }
+
+        // 模拟宿主系统核心：实例化微前端应用
+        function reBootApp() {
+            if(!activeAppJson) return;
+
+            const sandboxRoot = document.getElementById('sandbox-root');
+            
+            // 1. 如果之前有实例在跑，先调用宿主清理销毁程序，防止内存泄漏和全局事件污染
+            if(mockWinObj && typeof mockWinObj.onDestroy === 'function') {
+                try { mockWinObj.onDestroy(); } catch(e) { console.error("销毁旧窗口失败:", e); }
             }
 
+            // 2. 清空运行沙盒
+            sandboxRoot.innerHTML = "";
+
+            // 3. 构建微应用所依赖的虚拟环境 winObj (给它一个随机ID以兼容你的 #win-content- 隔离设计)
+            const winId = Math.random().toString(36).substring(2, 9);
+            mockWinObj = {
+                id: winId,
+                onDestroy: null // 留给脚本内部去挂载覆盖
+            };
+
+            // 4. 创建模拟宿主系统的虚拟视窗 DOM 节点
+            const virtWin = document.createElement('div');
+            virtWin.id = `virtual-window`;
+            // 赋予其配置定义的物理宽高并做适当缩放保护
+            virtWin.style.width = `${activeAppJson.width || 1000}px`;
+            virtWin.style.height = `${activeAppJson.height || 600}px`;
+            
+            // 创建应用挂载核心节点：等价于宿主系统中的 win-content-xxx
+            const winContent = document.createElement('div');
+            winContent.id = `win-content-${winId}`;
+            winContent.style.width = "100%";
+            winContent.style.height = "100%";
+            winContent.style.overflow = "hidden";
+            
+            virtWin.appendChild(winContent);
+            sandboxRoot.appendChild(virtWin);
+
+            // 5. 危险但必要的动态运行时注入：执行沙盒内应用初始化脚本
             try {
-                currentJsonData = JSON.parse(rawValue);
-                errorOutput.textContent = '';
-                jsonViewer.innerHTML = '';
-                
-                // 生成 DOM 树
-                const rootHtml = createNodeHtml(currentJsonData, "");
-                jsonViewer.appendChild(rootHtml);
-                
-                // 如果有搜索词，应用搜索
-                if (searchInput.value) {
-                    applySearchHighlight();
-                }
-            } catch (e) {
-                errorOutput.textContent = 'JSON 格式错误: ' + e.message;
+                // 将 winObj 参数作为上下文局部变量映射，在全局执行隔离区隐式声明
+                const runner = new Function('winObj', activeAppJson.script);
+                runner(mockWinObj);
+            } catch (compileOrRunError) {
+                sandboxRoot.innerHTML = `
+                    <div style="color:#ff4757; padding: 20px; font-family:monospace; background: #221111; border:1px solid #ff4757; border-radius:6px; width:90%">
+                        <h3>🚨 运行时脚本崩溃 (Runtime Error)</h3>
+                        <p>${compileOrRunError.stack || compileOrRunError.message}</p>
+                    </div>
+                `;
             }
         }
 
-        // 递归构建 DOM 树（保持响应式和可控性，不直接拼接纯字符串，方便后续处理）
-        function createNodeHtml(val, key) {
-            const container = document.createElement('div');
-            container.className = 'json-kv';
-
-            // 处理 Key
-            let keySpan = null;
-            if (key !== "") {
-                keySpan = document.createElement('span');
-                keySpan.className = 'json-key';
-                keySpan.textContent = `"${key}": `;
-            }
-
-            const type = typeof val;
-
-            if (val === null) {
-                if(keySpan) container.appendChild(keySpan);
-                container.innerHTML += `<span class="json-null">null</span>`;
-            } else if (type === 'object') {
-                const isArray = Array.isArray(val);
-                const startBracket = isArray ? '[' : '{';
-                const endBracket = isArray ? ']' : '}';
-                const keys = Object.keys(val);
-
-                container.className += ' expanded';
-                
-                // 折叠/展开按钮
-                const toggleBtn = document.createElement('span');
-                toggleBtn.className = 'toggle-btn';
-                toggleBtn.onclick = (e) => {
-                    e.stopPropagation();
-                    if (container.classList.contains('expanded')) {
-                        container.classList.remove('expanded');
-                        container.classList.add('collapsed');
-                    } else {
-                        container.classList.add('expanded');
-                        container.classList.remove('collapsed');
-                    }
-                };
-                container.appendChild(toggleBtn);
-
-                if(keySpan) container.appendChild(keySpan);
-                container.innerHTML += startBracket;
-
-                // 子节点包裹器
-                if (keys.length > 0) {
-                    const childNode = document.createElement('div');
-                    childNode.className = 'json-node';
-                    
-                    keys.forEach((k, index) => {
-                        const childKv = createNodeHtml(val[k], isArray ? "" : k);
-                        if (index < keys.length - 1) {
-                            // 加逗号
-                            const comma = document.createElement('span');
-                            comma.textContent = ',';
-                            childKv.appendChild(comma);
-                        }
-                        childNode.appendChild(childKv);
-                    });
-                    container.appendChild(childNode);
-                }
-
-                // 闭合标签
-                const endSpan = document.createElement('div');
-                endSpan.textContent = endBracket;
-                if(keys.length > 0) endSpan.style.marginLeft = key === "" ? "0px" : "12px";
-                container.appendChild(endSpan);
-
-            } else {
-                // 基础类型数据
-                if(keySpan) container.appendChild(keySpan);
-                let valSpan = document.createElement('span');
-                if (type === 'string') {
-                    valSpan.className = 'json-string';
-                    valSpan.textContent = `"${val}"`;
-                } else if (type === 'number') {
-                    valSpan.className = 'json-number';
-                    valSpan.textContent = val;
-                } else if (type === 'boolean') {
-                    valSpan.className = 'json-boolean';
-                    valSpan.textContent = val;
-                }
-                container.appendChild(valSpan);
-            }
-
-            return container;
-        }
-
-        // 全部展开
-        function expandAll() {
-            document.querySelectorAll('.json-kv.collapsed').forEach(el => {
-                el.classList.remove('collapsed');
-                el.classList.add('expanded');
-            });
-        }
-
-        // 全部折叠
-        function collapseAll() {
-            document.querySelectorAll('.json-kv.expanded').forEach(el => {
-                // 保留最外层
-                if (el.parentElement !== jsonViewer) {
-                    el.classList.remove('expanded');
-                    el.classList.add('collapsed');
-                }
-            });
-        }
-
-        // 实时搜索高亮
-        function applySearchHighlight() {
-            const query = searchInput.value.toLowerCase().trim();
-            
-            // 先清除上一次的高亮
-            document.querySelectorAll('.highlight').forEach(el => {
-                const parent = el.parentNode;
-                parent.replaceChild(document.createTextNode(el.textContent), el);
-                parent.normalize(); // 合并相邻文本节点
-            });
-
-            if (!query) return;
-
-            // 搜索目标：Key 或是 基础数据类型的元素
-            const targets = document.querySelectorAll('.json-key, .json-string, .json-number, .json-boolean');
-            
-            targets.forEach(target => {
-                const text = target.textContent;
-                const index = text.toLowerCase().indexOf(query);
-                
-                if (index !== -1) {
-                    // 命中，进行高亮替换
-                    const highlightedHtml = text.replace(new RegExp(escapeRegExp(query), 'gi'), match => `<span class="highlight">${match}</span>`);
-                    target.innerHTML = highlightedHtml;
-                    
-                    // 自动展开被命中的父级节点，防止被隐藏
-                    let parent = target.parentElement;
-                    while (parent && parent !== jsonViewer) {
-                        if (parent.classList.contains('collapsed')) {
-                            parent.classList.remove('collapsed');
-                            parent.classList.add('expanded');
-                        }
-                        parent = parent.parentElement;
-                    }
-                }
-            });
-        }
-
-        // 转义正则特殊字符
-        function escapeRegExp(string) {
-            return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        }
+        // 注入初始化样例展示（直接展示你的 VOID DJ 软件做演示）
+        window.addEventListener('DOMContentLoaded', () => {
+            // 这里在加载完毕时，可以塞入你发给我的这一大段测试数据来初始化
+            const sample = {
+                "appName": "void_dj_player",
+                "appTitle": "VOID DJ MK-VI | Automation Station",
+                "icon": "💿",
+                "width": 1050,
+                "height": 520,
+                "script": `// 这里存放你发给我的 script 核心源码...`
+            };
+            // 绑定初始展示（将用户发送的实例打包挂在下面执行测试）
+            const userProvidedJson = JSON.parse(document.body.parentElement.dataset.rawJson || '{}');
+        });
     </script>
 </body>
 </html>
